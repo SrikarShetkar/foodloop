@@ -16,28 +16,31 @@ const BuyerDashboard = () => {
   });
   const [showCart, setShowCart] = useState(false);
 
+  const [page, setPage] = useState(1);
+  const [more, setMore] = useState(false);
+  const [error, setError] = useState(false);
+  const [retry, setRetry] = useState(0);
+
   useEffect(() => {
-    fetchProducts();
-  }, [filters]);
-
-  const fetchProducts = async () => {
-    try {
-      setLoading(true);
-      const params = new URLSearchParams();
-      if (filters.category) params.append('category', filters.category);
-      if (filters.search) params.append('search', filters.search);
-      if (filters.maxPrice) params.append('maxPrice', filters.maxPrice);
-
-      const response = await axios.get(
-        `${process.env.REACT_APP_API_URL}/products?${params.toString()}`
-      );
-      setProducts(response.data.data || []);
-    } catch (error) {
-      console.error('Error fetching products:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+    const controller = new AbortController();
+    setError(false);
+    setLoading(true);
+    const timer = setTimeout(async () => {
+      try {
+        const { data } = await axios.get(`${process.env.REACT_APP_API_URL}/products`, {
+          params: { ...filters, page }, signal: controller.signal, timeout: 10000
+        });
+        if (controller.signal.aborted) return;
+        setProducts(data.data || []);
+        setMore(Boolean(data.hasMore));
+      } catch {
+        if (!controller.signal.aborted) setError(true);
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }, 250);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [filters, page, retry]);
 
   const handleAddToCart = (product) => {
     const existingItem = cart.find(item => item._id === product._id);
@@ -90,7 +93,7 @@ const BuyerDashboard = () => {
 
       <div className="dashboard-content">
         {/* Filters */}
-        <aside className="filters-panel">
+        <aside className="filters-panel" onChange={() => setPage(1)}>
           <h3>Filters</h3>
 
           <div className="filter-group">
@@ -130,7 +133,7 @@ const BuyerDashboard = () => {
 
           <button
             className="reset-filters"
-            onClick={() => setFilters({ category: '', search: '', maxPrice: '' })}
+            onClick={() => { setPage(1); setFilters({ category: '', search: '', maxPrice: '' }); }}
           >
             Reset Filters
           </button>
@@ -139,7 +142,9 @@ const BuyerDashboard = () => {
         {/* Products Grid */}
         <main className="products-section">
           {loading ? (
-            <div className="loading">Loading products...</div>
+            <div role="status" className="loading">Loading products...</div>
+          ) : error ? (
+            <div role="alert">Could not load products. <button onClick={() => setRetry(n => n + 1)}>Retry</button></div>
           ) : products.length === 0 ? (
             <div className="no-products">
               <p>No products found. Try adjusting your filters.</p>
@@ -159,6 +164,13 @@ const BuyerDashboard = () => {
                 ))}
               </div>
             </>
+          )}
+          {!loading && !error && (page > 1 || more) && (
+            <nav aria-label="Product pages">
+              <button disabled={page === 1} onClick={() => setPage(p => p - 1)}>Previous</button>
+              <span aria-live="polite"> Page {page} </span>
+              <button disabled={!more} onClick={() => setPage(p => p + 1)}>Next</button>
+            </nav>
           )}
         </main>
 

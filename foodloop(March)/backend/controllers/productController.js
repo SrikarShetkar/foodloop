@@ -1,32 +1,26 @@
 const Product = require('../models/Product');
-const Farmer = require('../models/Farmer');
+const catalogQuery = require('../utils/catalog');
 
 // Get all products
 exports.getAllProducts = async (req, res) => {
+  let options;
   try {
-    const { category, farmerId, search, maxPrice, minPrice } = req.query;
-    let filter = { inStock: true };
-
-    if (category) filter.category = category;
-    if (farmerId) filter.farmerId = farmerId;
-    if (search) filter.name = { $regex: search, $options: 'i' };
-    if (maxPrice) filter.pricePerUnit = { ...filter.pricePerUnit, $lte: maxPrice };
-    if (minPrice) filter.pricePerUnit = { ...filter.pricePerUnit, $gte: minPrice };
-
-    const products = await Product.find(filter)
-      .populate('farmerId', 'name location rating')
-      .sort({ createdAt: -1 });
-
-    res.status(200).json({
-      success: true,
-      count: products.length,
-      data: products
-    });
+    options = catalogQuery(req.query);
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message
-    });
+    return res.status(400).json({ success: false, message: error.message });
+  }
+  const { filter, page, limit } = options;
+  try {
+    const rows = await Product.find(filter)
+      .populate('farmerId', 'name location rating')
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit + 1)
+      .lean();
+    const products = rows.slice(0, limit);
+    res.json({ success: true, count: products.length, page, hasMore: rows.length > limit, data: products });
+  } catch {
+    res.status(500).json({ success: false, message: 'Cannot load products right now' });
   }
 };
 
@@ -89,11 +83,15 @@ exports.createProduct = async (req, res) => {
 exports.updateProductQuantity = async (req, res) => {
   try {
     const { quantity } = req.body;
+    if (!Number.isFinite(quantity) || quantity < 0) {
+      return res.status(400).json({ success: false, message: 'Invalid quantity' });
+    }
     const product = await Product.findByIdAndUpdate(
       req.params.id,
-      { quantity, updatedAt: Date.now() },
-      { new: true }
+      { quantity, inStock: quantity > 0, updatedAt: Date.now() },
+      { new: true, runValidators: true }
     );
+    if (!product) return res.status(404).json({ success: false, message: 'Product not found' });
 
     res.status(200).json({
       success: true,

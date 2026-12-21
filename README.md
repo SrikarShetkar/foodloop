@@ -17,18 +17,11 @@ FoodLoop is a static, multi-page website that turns surplus food into value. It 
 
 Plain HTML, CSS and vanilla JavaScript with `data.js` for static demo datasets and `app.js` for shared behaviour. No framework, build step, backend, database, auth or payment gateway. Google Fonts (Bricolage Grotesque and Figtree) and Leaflet (CDN) are the only external dependencies. Local images are committed in the repository.
 
-## Screenshots
+## Full-stack implementation
 
-Placeholder — add screenshots here, for example:
+The separate `foodloop(March)` directory contains the React client and Express API. Run `npm ci` in each directory. Set `MONGODB_URI` in the backend and `REACT_APP_API_URL=http://localhost:5001/api` in the frontend, then run `npm start` in each.
 
-```markdown
-![Home page](docs/screenshots/home.png)
-![Marketplace](docs/screenshots/marketplace.png)
-```
-
-## Live demo
-
-Placeholder — replace with the deployed Vercel URL, for example `https://your-project.vercel.app`.
+Use `GET /api/live` for liveness and `GET /api/health` for readiness. A disconnected database returns 503. The database metadata endpoint has been retired. Product lists default to 24 items. Use `page`, `limit` (up to 60) and the returned `hasMore` flag. Run `npm test` in the backend for catalog and readiness checks.
 
 ## Local development
 

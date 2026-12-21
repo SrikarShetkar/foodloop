@@ -72,4 +72,6 @@ const productSchema = new mongoose.Schema({
   }
 });
 
+productSchema.index({ inStock: 1, createdAt: -1, _id: -1 });
+
 module.exports = mongoose.model('Product', productSchema);

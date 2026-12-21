@@ -1,12 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import React from 'react';
 import './ProductCard.css';
 
 const ProductCard = ({ product, onAddToCart }) => {
-  const discountedPrice = product.marketPrice 
-    ? (product.pricePerUnit * (1 - (product.discount || 0) / 100)).toFixed(2)
-    : product.pricePerUnit;
-
   const savingsPercent = product.marketPrice 
     ? Math.round(((product.marketPrice - product.pricePerUnit) / product.marketPrice) * 100)
     : 0;
@@ -15,7 +10,7 @@ const ProductCard = ({ product, onAddToCart }) => {
     <div className="product-card">
       <div className="product-image">
         {product.image ? (
-          <img src={product.image} alt={product.name} />
+          <img loading="lazy" src={product.image} alt={product.name} />
         ) : (
           <div className="placeholder">📦</div>
         )}

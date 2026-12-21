@@ -14,12 +14,10 @@ app.use(express.urlencoded({ extended: true }));
 const mongodbUri = process.env.MONGODB_URI || 'mongodb://localhost:27017/foodloop';
 
 mongoose.connect(mongodbUri, {
-  useNewUrlParser: true,
-  useUnifiedTopology: true
+  serverSelectionTimeoutMS: 10000
 })
   .then(() => {
     console.log('✅ MongoDB connected successfully');
-    console.log(`📍 Connected to: ${mongodbUri.split('@')[1] || 'local'}`);
   })
   .catch(err => {
     console.error('❌ MongoDB connection error:', err.message);
@@ -44,24 +42,7 @@ app.use('/api/buyers', require('./routes/buyer'));
 app.use('/api/buyers/auth', require('./routes/buyerAuth'));
 app.use('/api/notifications', require('./routes/notifications'));
 
-// Health check endpoint
-app.get('/api/health', (req, res) => {
-  const dbStatus = mongoose.connection.readyState === 1 ? 'Connected' : 'Disconnected';
-  res.status(200).json({
-    message: 'Server is running',
-    database: dbStatus,
-    timestamp: new Date()
-  });
-});
-
-// Database info endpoint
-app.get('/api/db-info', (req, res) => {
-  res.status(200).json({
-    status: mongoose.connection.readyState === 1 ? 'Connected' : 'Disconnected',
-    database: mongoose.connection.name,
-    host: mongoose.connection.host
-  });
-});
+require('./health')(app, mongoose.connection);
 
 const http = require('http');
 const { initSocket } = require('./utils/socket');

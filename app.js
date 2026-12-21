@@ -128,6 +128,7 @@
         const stored = storage.get(CART_KEY, []);
         const items = Array.isArray(stored) ? stored : [];
         return items
+            .filter(item => item && (typeof item === "object" || typeof item === "number"))
             .map(function (item) {
                 const name = typeof item === "number" ? String(item) : String(item.name || "");
                 const product = productFor(name);
@@ -143,8 +144,12 @@
     }
 
     function saveCart(items) {
-        storage.set(CART_KEY, items);
+        if (!storage.set(CART_KEY, items)) {
+            showToast("Could not save the basket. Check browser storage.");
+            return false;
+        }
         updateCart();
+        return true;
     }
 
     function cartTotal(items) {
@@ -185,7 +190,7 @@
                 image: product ? product.image : ""
             });
         }
-        saveCart(items);
+        if (!saveCart(items)) return;
         showToast(name + " added to your cart.");
     }
     window.addToCart = addToCart;
@@ -382,13 +387,13 @@
             const remove = event.target.closest("[data-cart-remove]");
             if (!remove) return;
             const items = readCart().filter(function (item) { return item.name !== remove.dataset.cartRemove; });
-            saveCart(items);
+            if (!saveCart(items)) return;
             render();
             showToast(remove.dataset.cartRemove + " removed from your basket.");
         });
 
         dialog.querySelector("#cart-clear").addEventListener("click", function () {
-            saveCart([]);
+            if (!saveCart([])) return;
             render();
             showToast("Basket cleared.");
         });
@@ -418,9 +423,6 @@
             const order = {
                 id: orderId(),
                 customer: dialog.querySelector("#checkout-name").value.trim(),
-                phone: dialog.querySelector("#checkout-phone").value.trim(),
-                email: dialog.querySelector("#checkout-email").value.trim(),
-                address: dialog.querySelector("#checkout-address").value.trim(),
                 items: items,
                 total: cartValue(items),
                 status: "Demo order placed",
@@ -430,7 +432,10 @@
             order.summary = summary;
             const orders = readOrders();
             orders.push(order);
-            storage.set(ORDERS_KEY, orders.slice(-20));
+            if (!storage.set(ORDERS_KEY, orders.slice(-20))) {
+                showToast("Order could not be saved. Your basket is unchanged.");
+                return;
+            }
 
             saveCart([]);
             render();
@@ -1166,7 +1171,10 @@
             };
             const donations = getDonations();
             donations.push(donation);
-            storage.set(DONATIONS_KEY, donations.slice(-20));
+            if (!storage.set(DONATIONS_KEY, donations.slice(-20))) {
+                showToast("Donation could not be saved. Check browser storage.");
+                return;
+            }
             renderHistory();
 
             const thankYou = document.getElementById("thank-you");
@@ -1266,6 +1274,9 @@
     initDonation();
     initOrders();
     initCart();
+    window.addEventListener("storage", event => {
+        if (event.key === CART_KEY || event.key === null) updateCart();
+    });
     initResetDemo();
     initCounters();
     initImpactBars();
